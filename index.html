@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DayPlanner">
+<meta name="theme-color" content="#1f2a44">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>DayPlanner</title>
+<style>
+/* ===== 1. Tokens ===== */
+:root{
+  --bg:#f6f4ee; --card:#ffffff; --ink:#17203a; --muted:#6b7288; --line:#e3e0d6;
+  --accent:#1f2a44; --accent-ink:#ffffff; --gold:#e0a92b; --gold-soft:#fff5d6;
+  --danger:#c23b3b; --ok:#2e7d4f; --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  --radius:14px;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#0f1422; --card:#1a2134; --ink:#eef0f6; --muted:#98a0b8; --line:#2b3350;
+    --accent:#f5c451; --accent-ink:#17203a; --gold:#f5c451; --gold-soft:#3a3218; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 90px)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+a{color:inherit}
+
+/* ===== 2. Shell ===== */
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 6px}
+header h1{font-size:22px;margin:0;letter-spacing:-.02em}
+header h1 small{font-family:var(--mono);font-size:11px;color:var(--muted);margin-left:8px;letter-spacing:.04em}
+nav{display:flex;gap:6px;padding:6px 18px 12px;overflow-x:auto}
+nav button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:7px 14px;font-size:14px;color:var(--muted)}
+nav button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+main{padding:0 14px}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.muted{color:var(--muted);font-size:14px}
+
+/* ===== 3. Controls ===== */
+textarea{width:100%;min-height:140px;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);font-size:17px;line-height:1.4}
+input,select{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);font-size:16px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+.row{display:flex;gap:8px;align-items:center}
+.row > *{flex:1}
+.btn{border:none;border-radius:12px;padding:13px 16px;font-size:16px;font-weight:600;background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink);font-weight:500}
+.btn.danger{background:var(--danger);color:#fff}
+.btn:disabled{opacity:.45}
+.btn.sm{padding:8px 12px;font-size:14px;border-radius:10px}
+.hint{font-size:13px;color:var(--muted);margin-top:8px}
+
+/* ===== 4. Items ===== */
+.item{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--bg)}
+.item.low{border-color:var(--gold);background:var(--gold-soft)}
+.item-head{display:flex;gap:10px;align-items:flex-start}
+.item-head .t{flex:1;min-width:0}
+.item-head .title{font-weight:600;font-size:16px}
+.item-head .when{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:2px}
+.badge{font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;padding:3px 7px;border-radius:6px;background:var(--accent);color:var(--accent-ink);white-space:nowrap}
+.badge.rem{background:var(--gold);color:#17203a}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.chip{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.item-body{display:none;margin-top:10px;border-top:1px dashed var(--line);padding-top:6px}
+.item.open .item-body{display:block}
+.item-actions{display:flex;justify-content:space-between;margin-top:10px}
+.icon{background:none;border:none;padding:4px 6px;color:var(--muted);font-size:18px}
+
+/* ===== 5. Footer bar ===== */
+footer{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
+footer .count{font-family:var(--mono);font-size:12px;color:var(--muted);min-width:64px}
+footer .btn{flex:1}
+
+/* ===== 6. Misc ===== */
+.spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:s .7s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes s{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.err{background:#fde8e8;color:#7a1f1f;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px;white-space:pre-wrap}
+@media (prefers-color-scheme:dark){.err{background:#3a1c1c;color:#f3b8b8}}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:110px;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:12px;overflow-x:auto;white-space:pre-wrap}
+ol{padding-left:20px}ol li{margin-bottom:6px}
+.hist{border-bottom:1px solid var(--line);padding:10px 0}
+.hist:last-child{border:none}
+.hist .raw{font-size:14px;margin:4px 0}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>DayPlanner <small id="clock"></small></h1>
+</header>
+<nav>
+  <button data-v="capture" class="on">Capture</button>
+  <button data-v="history">History</button>
+  <button data-v="setup">Setup</button>
+  <button data-v="settings">Settings</button>
+</nav>
+
+<main>
+
+<!-- ===== Capture ===== -->
+<section class="view on" id="v-capture">
+  <div class="card">
+    <p class="eyebrow">Say or type your plan</p>
+    <textarea id="text" placeholder="Gym tomorrow 7am for an hour, call mom in the evening, buy protein on the way back from office"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="parse">Parse</button>
+      <button class="btn ghost" id="clear">Clear</button>
+    </div>
+    <p class="hint">Tap the mic on the keyboard to dictate. Parse sends the text to Claude.</p>
+    <div id="perr"></div>
+  </div>
+
+  <div class="card" id="results" style="display:none">
+    <p class="eyebrow">Check before sending</p>
+    <div id="clar" class="muted" style="margin-bottom:8px"></div>
+    <div id="items"></div>
+    <button class="btn ghost sm" id="addManual">Add item manually</button>
+  </div>
+</section>
+
+<!-- ===== History ===== -->
+<section class="view" id="v-history">
+  <div class="card">
+    <p class="eyebrow">Last 100 captures</p>
+    <div id="histList"><p class="muted">Nothing yet.</p></div>
+  </div>
+</section>
+
+<!-- ===== Setup ===== -->
+<section class="view" id="v-setup">
+  <div class="card">
+    <p class="eyebrow">1. Add to Home Screen</p>
+    <p class="muted">Safari share button, then Add to Home Screen. Open the app from the icon so it runs full screen.</p>
+  </div>
+  <div class="card">
+    <p class="eyebrow">2. Build the Shortcut once</p>
+    <p class="muted">Open the Shortcuts app, create a new shortcut named exactly <b id="setupName">AddPlannerItems</b>, and add these actions in order.</p>
+    <ol>
+      <li><b>Receive</b> Text input from Share Sheet, URLs. If there is no input: Continue.</li>
+      <li><b>Get Dictionary from Input</b> (Shortcut Input).</li>
+      <li><b>Get Dictionary Value</b>: key <code>items</code> from Dictionary.</li>
+      <li><b>Repeat with Each</b> item in Dictionary Value.</li>
+      <li>Inside repeat: <b>Get Dictionary Value</b> for each key you need from Repeat Item: <code>kind</code>, <code>title</code>, <code>start</code>, <code>end</code>, <code>list_or_calendar</code>, <code>location</code>, <code>notes</code>, <code>priority</code>, <code>alert_minutes_before</code>. (<code>start</code> and <code>end</code> are full date-times the app already computed.)</li>
+      <li><b>If</b> kind is <code>reminder</code>:<br>
+        <b>Add New Reminder</b>: title = title, List = list_or_calendar (or pick a fixed list), Notes = notes, Alert = start (Date), Priority = priority.<br>
+        Optional: add a second If on location, and set the reminder's location alert.</li>
+      <li><b>Otherwise</b>:<br>
+        <b>Add New Event</b>: title = title, Starts = start, Ends = end, Calendar = list_or_calendar (or fixed), Location = location, Notes = notes, Alert = alert_minutes_before.</li>
+      <li><b>End If</b>, <b>End Repeat</b>.</li>
+      <li><b>Show Notification</b>: "DayPlanner: items added".</li>
+      <li><b>Open URLs</b>: <span id="selfUrl" style="font-family:var(--mono);font-size:12px"></span> (brings you back here).</li>
+    </ol>
+    <p class="muted">Tip: when setting Starts, tap the variable, choose Date, and pick format "ISO 8601". Repeat for Ends.</p>
+    <button class="btn ghost sm" id="copySample">Copy sample JSON</button>
+    <button class="btn ghost sm" id="testShortcut">Send sample to Shortcut</button>
+    <pre id="sample"></pre>
+  </div>
+  <div class="card">
+    <p class="eyebrow">3. Claude key</p>
+    <p class="muted">Get a key from console.anthropic.com, paste it in Settings, tap Test connection.</p>
+  </div>
+</section>
+
+<!-- ===== Settings ===== -->
+<section class="view" id="v-settings">
+  <div class="card">
+    <p class="eyebrow">Claude</p>
+    <label>API key</label><input id="s-key" type="password" autocomplete="off" placeholder="sk-ant-...">
+    <label>Model</label>
+    <select id="s-model">
+      <option value="claude-sonnet-5">claude-sonnet-5 (best)</option>
+      <option value="claude-haiku-4-5-20251001">claude-haiku-4-5 (cheap, fast)</option>
+    </select>
+    <div class="row" style="margin-top:10px"><button class="btn ghost sm" id="testKey">Test connection</button></div>
+    <div id="keyMsg" class="hint"></div>
+  </div>
+  <div class="card">
+    <p class="eyebrow">Defaults</p>
+    <label>Timezone</label><input id="s-tz" value="Asia/Kolkata">
+    <div class="row">
+      <div><label>Work starts</label><input id="s-ws" type="time" value="09:30"></div>
+      <div><label>Work ends</label><input id="s-we" type="time" value="19:00"></div>
+    </div>
+    <label>Default Reminders list</label><input id="s-list" value="Reminders">
+    <label>Default Calendar</label><input id="s-cal" value="Calendar">
+    <label>Known tags (comma separated)</label><input id="s-tags" value="work, isb, personal, health, wedding, errand">
+    <label>Shortcut name</label><input id="s-sc" value="AddPlannerItems">
+  </div>
+  <div class="card">
+    <button class="btn" id="saveSettings">Save settings</button>
+    <button class="btn ghost" id="wipe" style="margin-top:8px">Delete history and key</button>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <span class="count" id="count">0 items</span>
+  <button class="btn ghost sm" id="ics" disabled>.ics</button>
+  <button class="btn" id="send" disabled>Send to Apple</button>
+</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== A. State ===== */
+const LS = { settings:'dp.settings', history:'dp.history', draft:'dp.draft' };
+const DEF = { key:'', model:'claude-sonnet-5', tz:'Asia/Kolkata', ws:'09:30', we:'19:00',
+  list:'Reminders', cal:'Calendar', tags:'work, isb, personal, health, wedding, errand', sc:'AddPlannerItems' };
+let S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(LS.settings)||'{}'));
+let items = [];       // parsed / edited items
+let lastRaw = '';     // last utterance
+const $ = id => document.getElementById(id);
+
+/* ===== B. Prompt ===== */
+const SYSTEM = `You convert spoken planning utterances into structured tasks and events. Return ONLY a JSON object with this exact shape, no prose, no markdown:
+
+{"items":[{
+ "kind":"event|reminder",
+ "title":"imperative, max 60 chars",
+ "date":"YYYY-MM-DD or null",
+ "time":"HH:MM 24h or null",
+ "duration_minutes":int or null,
+ "all_day":bool,
+ "location":"string or null",
+ "location_trigger":"arrive|leave|null",
+ "notes":"string or null",
+ "tags":["string"],
+ "category":"work|isb|personal|health|wedding|errand|other",
+ "priority":"high|medium|low",
+ "recurrence":"daily|weekdays|weekly|monthly|null",
+ "alert_minutes_before":int or null,
+ "list_or_calendar":"string",
+ "confidence":0.0 to 1.0
+}],"clarification":"string or null"}
+
+Rules:
+- Split compound utterances into separate items.
+- Resolve relative dates against CURRENT_DATETIME. morning=09:00, afternoon=14:00, evening=18:00, night=21:00 unless WORK_HOURS suggest otherwise.
+- kind=event when a fixed time or meeting is implied. kind=reminder for tasks with no time or only a due date. Reminders may still carry date and time as due.
+- Default duration: meetings 30, gym 60, calls 30, else 30.
+- Location phrases ("when I reach office", "at the gym") set location and location_trigger=arrive.
+- Priority: urgent, must, ASAP = high. Default medium.
+- Reuse KNOWN_TAGS when they fit. Infer category from content.
+- list_or_calendar = DEFAULT_LIST for reminders, DEFAULT_CALENDAR for events, unless the user names one.
+- Set clarification only if an item cannot be created safely. Prefer a reasonable assumption with lower confidence.`;
+
+function nowISO(){
+  const d=new Date(); const off=-d.getTimezoneOffset(); const sg=off>=0?'+':'-';
+  const p=n=>String(Math.abs(n)).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:00${sg}${p(off/60|0)}:${p(off%60)}`;
+}
+function userMsg(text){
+  return `CURRENT_DATETIME: ${nowISO()}\nTIMEZONE: ${S.tz}\nWORK_HOURS: ${S.ws} to ${S.we}\nKNOWN_TAGS: ${S.tags}\nDEFAULT_LIST: ${S.list}\nDEFAULT_CALENDAR: ${S.cal}\n\nUTTERANCE:\n${text}`;
+}
+
+/* ===== C. Claude call ===== */
+async function callClaude(messages){
+  const r = await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{'x-api-key':S.key,'anthropic-version':'2023-06-01','content-type':'application/json',
+      'anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:S.model,max_tokens:1500,temperature:0,system:SYSTEM,messages})
+  });
+  if(!r.ok){
+    const t=await r.text();
+    const m={401:'API key rejected. Check Settings.',429:'Rate limited. Wait a minute.',400:'Bad request: '+t.slice(0,200)}[r.status];
+    throw new Error(m||`API error ${r.status}: ${t.slice(0,200)}`);
+  }
+  const j=await r.json();
+  return (j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+}
+function extractJSON(t){
+  t=t.trim().replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();
+  const a=t.indexOf('{'), b=t.lastIndexOf('}');
+  if(a<0||b<0) throw new Error('No JSON found');
+  const o=JSON.parse(t.slice(a,b+1));
+  if(!Array.isArray(o.items)) throw new Error('Missing items array');
+  return o;
+}
+async function parse(text){
+  if(!S.key) throw new Error('Add your Claude API key in Settings first.');
+  const msgs=[{role:'user',content:userMsg(text)}];
+  let out;
+  try{ out=extractJSON(await callClaude(msgs)); }
+  catch(e){
+    if(String(e.message).startsWith('API')||/key|Rate|Bad request|Add your/.test(e.message)) throw e;
+    msgs.push({role:'assistant',content:'(previous output was invalid JSON)'});
+    msgs.push({role:'user',content:`Your previous response failed to parse: ${e.message}. Return only the JSON object.`});
+    out=extractJSON(await callClaude(msgs));
+  }
+  return out;
+}
+
+/* ===== D. Item helpers ===== */
+function norm(x){
+  return {
+    kind: x.kind==='event'?'event':'reminder',
+    title: (x.title||'Untitled').slice(0,60),
+    date: x.date||'', time: x.time||'',
+    duration_minutes: x.duration_minutes==null?(x.kind==='event'?30:null):Number(x.duration_minutes),
+    all_day: !!x.all_day, location: x.location||'', location_trigger: x.location_trigger||'',
+    notes: x.notes||'', tags: Array.isArray(x.tags)?x.tags:[], category: x.category||'other',
+    priority: ['high','medium','low'].includes(x.priority)?x.priority:'medium',
+    recurrence: x.recurrence||'', alert_minutes_before: x.alert_minutes_before==null?null:Number(x.alert_minutes_before),
+    list_or_calendar: x.list_or_calendar||(x.kind==='event'?S.cal:S.list),
+    confidence: typeof x.confidence==='number'?x.confidence:0.5
+  };
+}
+function blank(){ return norm({kind:'reminder',title:'',date:today(),confidence:1,list_or_calendar:S.list}); }
+function today(){ return nowISO().slice(0,10); }
+function localDT(date,time){ return date?`${date}T${time||'09:00'}:00`:''; }   // no offset: Shortcuts treats as local
+function startEnd(it){
+  const st=localDT(it.date,it.time);
+  if(!st) return {start:'',end:''};
+  const d=new Date(st); const e=new Date(d.getTime()+(it.duration_minutes||30)*60000);
+  const p=n=>String(n).padStart(2,'0');
+  const f=x=>`${x.getFullYear()}-${p(x.getMonth()+1)}-${p(x.getDate())}T${p(x.getHours())}:${p(x.getMinutes())}:00`;
+  return {start:f(d),end:f(e)};
+}
+function payloadItem(it){ const se=startEnd(it); return Object.assign({},it,{start:se.start,end:se.end}); }
+
+/* ===== E. Render ===== */
+function render(){
+  const box=$('items'); box.innerHTML='';
+  $('results').style.display=items.length?'block':'none';
+  items.forEach((it,i)=>{
+    const el=document.createElement('div');
+    el.className='item'+(it.confidence<0.6?' low open':'')+(it._open?' open':'');
+    el.innerHTML=`
+      <div class="item-head">
+        <div class="t"><div class="title">${esc(it.title)||'<span class="muted">Untitled</span>'}</div>
+          <div class="when">${it.date||'no date'}${it.time?' '+it.time:''}${it.kind==='event'&&it.duration_minutes?' · '+it.duration_minutes+'m':''}${it.location?' · '+esc(it.location):''}</div>
+          <div class="chips"><span class="chip">${it.priority}</span><span class="chip">${it.category}</span>${it.tags.map(t=>`<span class="chip">#${esc(t)}</span>`).join('')}${it.confidence<0.6?'<span class="chip" style="border-color:var(--gold)">check</span>':''}</div>
+        </div>
+        <span class="badge ${it.kind==='reminder'?'rem':''}">${it.kind}</span>
+        <button class="icon" data-toggle="${i}" aria-label="Edit">✎</button>
+      </div>
+      <div class="item-body">
+        <label>Title</label><input data-f="title" data-i="${i}" value="${esc(it.title)}">
+        <div class="row">
+          <div><label>Type</label><select data-f="kind" data-i="${i}"><option value="reminder"${it.kind==='reminder'?' selected':''}>Reminder</option><option value="event"${it.kind==='event'?' selected':''}>Event</option></select></div>
+          <div><label>Priority</label><select data-f="priority" data-i="${i}">${['high','medium','low'].map(p=>`<option${it.priority===p?' selected':''}>${p}</option>`).join('')}</select></div>
+        </div>
+        <div class="row">
+          <div><label>Date</label><input type="date" data-f="date" data-i="${i}" value="${it.date}"></div>
+          <div><label>Time</label><input type="time" data-f="time" data-i="${i}" value="${it.time}"></div>
+          <div><label>Mins</label><input type="number" data-f="duration_minutes" data-i="${i}" value="${it.duration_minutes??''}"></div>
+        </div>
+        <label>Location</label><input data-f="location" data-i="${i}" value="${esc(it.location)}">
+        <label>Notes</label><input data-f="notes" data-i="${i}" value="${esc(it.notes)}">
+        <div class="row">
+          <div><label>Tags</label><input data-f="tags" data-i="${i}" value="${esc(it.tags.join(', '))}"></div>
+          <div><label>List / Calendar</label><input data-f="list_or_calendar" data-i="${i}" value="${esc(it.list_or_calendar)}"></div>
+        </div>
+        <div class="row">
+          <div><label>Alert (min before)</label><input type="number" data-f="alert_minutes_before" data-i="${i}" value="${it.alert_minutes_before??''}"></div>
+          <div><label>Repeat</label><select data-f="recurrence" data-i="${i}">${['','daily','weekdays','weekly','monthly'].map(r=>`<option value="${r}"${it.recurrence===r?' selected':''}>${r||'none'}</option>`).join('')}</select></div>
+        </div>
+        <div class="item-actions"><button class="btn ghost sm" data-del="${i}">Delete</button><button class="btn sm" data-done="${i}">Done</button></div>
+      </div>`;
+    box.appendChild(el);
+  });
+  $('count').textContent=`${items.length} item${items.length===1?'':'s'}`;
+  $('send').disabled=!items.length; $('ics').disabled=!items.some(i=>i.kind==='event'&&i.date);
+}
+function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+$('items').addEventListener('click',e=>{
+  const t=e.target;
+  if(t.dataset.toggle!=null){ items[+t.dataset.toggle]._open=!items[+t.dataset.toggle]._open; render(); }
+  if(t.dataset.done!=null){ items[+t.dataset.done]._open=false; items[+t.dataset.done].confidence=1; render(); }
+  if(t.dataset.del!=null){ items.splice(+t.dataset.del,1); render(); }
+});
+$('items').addEventListener('input',e=>{
+  const t=e.target; if(t.dataset.f==null) return;
+  const it=items[+t.dataset.i]; let v=t.value;
+  if(t.dataset.f==='tags') v=v.split(',').map(s=>s.trim()).filter(Boolean);
+  else if(['duration_minutes','alert_minutes_before'].includes(t.dataset.f)) v=v===''?null:Number(v);
+  it[t.dataset.f]=v;
+  if(t.dataset.f==='kind'||t.dataset.f==='title'||t.dataset.f==='date'||t.dataset.f==='time'){ /* header refresh without losing focus */
+    const head=t.closest('.item').querySelector('.title'); if(t.dataset.f==='title') head.textContent=v||'Untitled';
+    if(t.dataset.f==='kind'){ const b=t.closest('.item').querySelector('.badge'); b.textContent=v; b.className='badge'+(v==='reminder'?' rem':''); }
+    $('ics').disabled=!items.some(i=>i.kind==='event'&&i.date);
+  }
+});
+
+/* ===== F. Actions ===== */
+$('parse').onclick=async()=>{
+  const text=$('text').value.trim(); if(!text) return;
+  $('perr').innerHTML=''; $('parse').innerHTML='<span class="spin"></span>Parsing'; $('parse').disabled=true;
+  try{
+    const out=await parse(text);
+    items=out.items.map(norm); lastRaw=text;
+    $('clar').textContent=out.clarification||''; render();
+    if(!items.length) toast('Nothing recognised. Edit and try again.');
+  }catch(e){
+    $('perr').innerHTML=`<div class="err">${esc(e.message)}</div>`;
+    if(!/key|Rate|API/.test(e.message)){ items=[norm({kind:'reminder',title:text.slice(0,60),notes:text,date:today(),confidence:0.3})]; lastRaw=text; render(); }
+  }finally{ $('parse').textContent='Parse'; $('parse').disabled=false; }
+};
+$('clear').onclick=()=>{ $('text').value=''; items=[]; $('clar').textContent=''; $('perr').innerHTML=''; localStorage.removeItem(LS.draft); render(); };
+$('addManual').onclick=()=>{ const b=blank(); b._open=true; items.push(b); render(); };
+$('text').addEventListener('input',()=>localStorage.setItem(LS.draft,$('text').value));
+
+/* Send via Shortcuts, batched to stay under URL limits */
+let batches=[], batchIdx=0;
+function shortcutURL(list){
+  const json=JSON.stringify({items:list.map(payloadItem)});
+  return `shortcuts://run-shortcut?name=${encodeURIComponent(S.sc)}&input=text&text=${encodeURIComponent(json)}`;
+}
+function makeBatches(list){
+  const out=[]; let cur=[];
+  for(const it of list){ cur.push(it); if(shortcutURL(cur).length>1800){ cur.pop(); if(cur.length) out.push(cur); cur=[it]; } }
+  if(cur.length) out.push(cur); return out;
+}
+$('send').onclick=()=>{
+  if(!items.length) return;
+  const bad=items.find(i=>!i.title.trim()); if(bad){ toast('Every item needs a title'); return; }
+  batches=makeBatches(items); batchIdx=0;
+  saveHistory(lastRaw, items);
+  sendNextBatch();
+};
+function sendNextBatch(){
+  if(batchIdx>=batches.length){ toast('Sent to Apple'); $('send').textContent='Send to Apple'; return; }
+  const b=batches[batchIdx++];
+  $('send').textContent=batches.length>1?`Sent ${batchIdx}/${batches.length}. Tap for next`:'Send to Apple';
+  $('send').onclick = batchIdx<batches.length ? sendNextBatch : ()=>{ $('send').onclick=null; location.reload(); };
+  window.location.href=shortcutURL(b);
+}
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&batches.length&&batchIdx>=batches.length){ toast('Sent to Apple'); $('send').textContent='Send to Apple'; batches=[]; } });
+
+/* .ics export (events only) */
+$('ics').onclick=()=>{
+  const ev=items.filter(i=>i.kind==='event'&&i.date); if(!ev.length) return;
+  const f=s=>s.replace(/[-:]/g,'');
+  let ics='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//DayPlanner//EN\r\n';
+  ev.forEach((it,i)=>{ const se=startEnd(it);
+    ics+=`BEGIN:VEVENT\r\nUID:dp-${Date.now()}-${i}@dayplanner\r\nDTSTAMP:${f(nowISO().slice(0,19))}\r\nDTSTART:${f(se.start)}\r\nDTEND:${f(se.end)}\r\nSUMMARY:${it.title}\r\n`;
+    if(it.location) ics+=`LOCATION:${it.location}\r\n`; if(it.notes) ics+=`DESCRIPTION:${it.notes.replace(/\n/g,'\\n')}\r\n`;
+    if(it.alert_minutes_before!=null) ics+=`BEGIN:VALARM\r\nTRIGGER:-PT${it.alert_minutes_before}M\r\nACTION:DISPLAY\r\nDESCRIPTION:${it.title}\r\nEND:VALARM\r\n`;
+    ics+='END:VEVENT\r\n'; });
+  ics+='END:VCALENDAR';
+  const a=document.createElement('a'); a.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(ics); a.download='dayplanner.ics'; document.body.appendChild(a); a.click(); a.remove();
+};
+
+/* ===== G. History ===== */
+function saveHistory(raw,list){
+  const h=JSON.parse(localStorage.getItem(LS.history)||'[]');
+  h.unshift({ts:new Date().toISOString(),raw,items:list.map(i=>{const c=Object.assign({},i); delete c._open; return c;})});
+  localStorage.setItem(LS.history,JSON.stringify(h.slice(0,100))); renderHistory();
+}
+function renderHistory(){
+  const h=JSON.parse(localStorage.getItem(LS.history)||'[]'); const box=$('histList');
+  if(!h.length){ box.innerHTML='<p class="muted">Nothing yet.</p>'; return; }
+  box.innerHTML=h.map((e,i)=>`<div class="hist"><div class="eyebrow" style="margin:0">${new Date(e.ts).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})} · ${e.items.length} item${e.items.length===1?'':'s'}</div><div class="raw">${esc(e.raw)}</div><button class="btn ghost sm" data-load="${i}">Load again</button></div>`).join('');
+}
+$('histList').addEventListener('click',e=>{ const i=e.target.dataset.load; if(i==null) return;
+  const h=JSON.parse(localStorage.getItem(LS.history)||'[]'); items=h[+i].items.map(norm); lastRaw=h[+i].raw; $('text').value=lastRaw; render(); show('capture'); });
+
+/* ===== H. Settings ===== */
+const SF=['key','model','tz','ws','we','list','cal','tags','sc'];
+function loadSettings(){ SF.forEach(k=>$('s-'+k).value=S[k]); $('setupName').textContent=S.sc; }
+$('saveSettings').onclick=()=>{ SF.forEach(k=>S[k]=$('s-'+k).value.trim()); localStorage.setItem(LS.settings,JSON.stringify(S)); $('setupName').textContent=S.sc; toast('Settings saved'); };
+$('testKey').onclick=async()=>{ S.key=$('s-key').value.trim(); S.model=$('s-model').value; $('keyMsg').textContent='Testing...';
+  try{ await callClaude([{role:'user',content:'Reply with the single word OK.'}]); $('keyMsg').textContent='Connected. Save settings to keep the key.'; }
+  catch(e){ $('keyMsg').textContent=e.message; } };
+$('wipe').onclick=()=>{ if(confirm('Delete history and API key?')){ localStorage.clear(); S=Object.assign({},DEF); loadSettings(); renderHistory(); toast('Cleared'); } };
+
+/* ===== I. Setup helpers ===== */
+const SAMPLE={items:[
+  {kind:'event',title:'Gym',date:today(),time:'07:00',duration_minutes:60,start:localDT(today(),'07:00'),end:localDT(today(),'08:00'),location:'',notes:'sample',priority:'medium',alert_minutes_before:15,list_or_calendar:S.cal,tags:['health']},
+  {kind:'reminder',title:'Buy protein',date:today(),time:'18:00',start:localDT(today(),'18:00'),end:'',location:'',notes:'sample',priority:'high',alert_minutes_before:null,list_or_calendar:S.list,tags:['errand']}
+]};
+$('sample').textContent=JSON.stringify(SAMPLE,null,1);
+$('copySample').onclick=()=>{ navigator.clipboard.writeText(JSON.stringify(SAMPLE)).then(()=>toast('Copied')); };
+$('testShortcut').onclick=()=>{ window.location.href=`shortcuts://run-shortcut?name=${encodeURIComponent(S.sc)}&input=text&text=${encodeURIComponent(JSON.stringify(SAMPLE))}`; };
+$('selfUrl').textContent=location.href.split('#')[0];
+
+/* ===== J. Nav and boot ===== */
+function show(v){ document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v)); document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); }
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('on'); setTimeout(()=>t.classList.remove('on'),1800); }
+function tick(){ $('clock').textContent=new Date().toLocaleString('en-IN',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}); }
+tick(); setInterval(tick,30000);
+loadSettings(); renderHistory(); render();
+$('text').value=localStorage.getItem(LS.draft)||'';
+if(!S.key) show('setup');
+</script>
+</body>
+</html>
